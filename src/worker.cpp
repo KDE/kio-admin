@@ -145,6 +145,11 @@ public:
         return QStringLiteral("org.kde.kio.admin");
     }
 
+    bool interactiveAuthorizationAllowed() const
+    {
+        return metaData(QStringLiteral("no-auth-prompt")).compare(QLatin1String("true"), Qt::CaseInsensitive) != 0;
+    }
+
     // Start the eventloop but check every couple milliseconds if the worker was
     // aborted, if that is the case quit the loop.
     void execLoop(QEventLoop &loop)
@@ -286,7 +291,9 @@ public:
             return WorkerResult::fail();
         }
 
+        const bool authAllowed = interactiveAuthorizationAllowed();
         auto request = QDBusMessage::createMethodCall(serviceName(), servicePath(), serviceInterface(), QStringLiteral("listDir"));
+        request.setInteractiveAuthorizationAllowed(authAllowed);
         request << url.toString();
         auto reply = QDBusConnection::systemBus().call(request);
         thisRequest.setResult(reply);
@@ -301,6 +308,7 @@ public:
         qCDebug(KIOADMIN_LOG) << path;
 
         OrgKdeKioAdminListDirCommandInterface iface(serviceName(), path, QDBusConnection::systemBus(), this);
+        iface.setInteractiveAuthorizationAllowed(authAllowed);
         connect(&iface, &OrgKdeKioAdminListDirCommandInterface::result, this, &AdminWorker::result);
 
         QDBusConnection::systemBus().connect(serviceName(),
@@ -326,7 +334,9 @@ public:
     WorkerResult open(const QUrl &url, QIODevice::OpenMode mode) override
     {
         qCDebug(KIOADMIN_LOG) << Q_FUNC_INFO;
+        const bool authAllowed = interactiveAuthorizationAllowed();
         auto request = QDBusMessage::createMethodCall(serviceName(), servicePath(), serviceInterface(), QStringLiteral("file"));
+        request.setInteractiveAuthorizationAllowed(authAllowed);
         request << url.toString() << (int)mode;
         auto reply = QDBusConnection::systemBus().call(request);
         if (reply.type() == QDBusMessage::ErrorMessage) {
@@ -335,6 +345,7 @@ public:
         const auto path = reply.arguments().at(0).value<QDBusObjectPath>().path();
 
         m_file = std::make_unique<OrgKdeKioAdminFileInterface>(serviceName(), path, QDBusConnection::systemBus(), this);
+        m_file->setInteractiveAuthorizationAllowed(authAllowed);
         connect(m_file.get(), &OrgKdeKioAdminFileInterface::opened, this, [this] {
             result(0, {});
         });
@@ -418,7 +429,9 @@ public:
 
     WorkerResult put(const QUrl &url, int permissions, JobFlags flags) override
     {
+        const bool authAllowed = interactiveAuthorizationAllowed();
         auto request = QDBusMessage::createMethodCall(serviceName(), servicePath(), serviceInterface(), QStringLiteral("put"));
+        request.setInteractiveAuthorizationAllowed(authAllowed);
         request << url.toString() << permissions << static_cast<int>(flags);
         auto reply = QDBusConnection::systemBus().call(request);
         if (reply.type() == QDBusMessage::ErrorMessage) {
@@ -427,6 +440,7 @@ public:
         const auto path = reply.arguments().at(0).value<QDBusObjectPath>().path();
 
         OrgKdeKioAdminPutCommandInterface iface(serviceName(), path, QDBusConnection::systemBus(), this);
+        iface.setInteractiveAuthorizationAllowed(authAllowed);
 
         connect(&iface, &OrgKdeKioAdminPutCommandInterface::dataRequest, this, [this, &iface]() {
             dataReq();
@@ -451,8 +465,10 @@ public:
             return WorkerResult::fail();
         }
 
+        const bool authAllowed = interactiveAuthorizationAllowed();
         auto request = QDBusMessage::createMethodCall(serviceName(), servicePath(), serviceInterface(), QStringLiteral("stat"));
         request << url.toString();
+        request.setInteractiveAuthorizationAllowed(authAllowed);
         auto reply = QDBusConnection::systemBus().call(request);
         thisRequest.setResult(reply);
 
@@ -467,6 +483,7 @@ public:
             .connect(serviceName(), path, QStringLiteral("org.kde.kio.admin.StatCommand"), QStringLiteral("statEntry"), this, SLOT(entry(KIO::UDSEntry)));
 
         OrgKdeKioAdminStatCommandInterface iface(serviceName(), path, QDBusConnection::systemBus(), this);
+        iface.setInteractiveAuthorizationAllowed(authAllowed);
         connect(&iface, &OrgKdeKioAdminStatCommandInterface::result, this, &AdminWorker::result);
         iface.start();
 
@@ -481,7 +498,9 @@ public:
     WorkerResult copy(const QUrl &src, const QUrl &dest, int permissions, JobFlags flags) override
     {
         qCDebug(KIOADMIN_LOG) << Q_FUNC_INFO;
+        const bool authAllowed = interactiveAuthorizationAllowed();
         auto request = QDBusMessage::createMethodCall(serviceName(), servicePath(), serviceInterface(), QStringLiteral("copy"));
+        request.setInteractiveAuthorizationAllowed(authAllowed);
         request << src.toString() << dest.toString() << permissions << static_cast<int>(flags);
         auto reply = QDBusConnection::systemBus().call(request);
         if (reply.type() == QDBusMessage::ErrorMessage) {
@@ -492,6 +511,7 @@ public:
 
         OrgKdeKioAdminCopyCommandInterface iface(serviceName(), path, QDBusConnection::systemBus(), this);
         connect(&iface, &OrgKdeKioAdminCopyCommandInterface::result, this, &AdminWorker::result);
+        iface.setInteractiveAuthorizationAllowed(authAllowed);
         iface.start();
 
         execLoop(loop);
@@ -501,7 +521,9 @@ public:
     WorkerResult get(const QUrl &url) override
     {
         qCDebug(KIOADMIN_LOG) << Q_FUNC_INFO;
+        const bool authAllowed = interactiveAuthorizationAllowed();
         auto request = QDBusMessage::createMethodCall(serviceName(), servicePath(), serviceInterface(), QStringLiteral("get"));
+        request.setInteractiveAuthorizationAllowed(authAllowed);
         request << url.toString();
         auto reply = QDBusConnection::systemBus().call(request);
         if (reply.type() == QDBusMessage::ErrorMessage) {
@@ -511,6 +533,7 @@ public:
         qCDebug(KIOADMIN_LOG) << path;
 
         OrgKdeKioAdminGetCommandInterface iface(serviceName(), path, QDBusConnection::systemBus(), this);
+        iface.setInteractiveAuthorizationAllowed(authAllowed);
         connect(&iface, &OrgKdeKioAdminGetCommandInterface::data, this, [this](const QByteArray &blob) {
             data(blob);
         });
@@ -529,7 +552,9 @@ public:
         Q_UNUSED(isFile);
 
         qCDebug(KIOADMIN_LOG) << Q_FUNC_INFO;
+        const bool authAllowed = interactiveAuthorizationAllowed();
         auto request = QDBusMessage::createMethodCall(serviceName(), servicePath(), serviceInterface(), QStringLiteral("del"));
+        request.setInteractiveAuthorizationAllowed(authAllowed);
         request << url.toString();
         auto reply = QDBusConnection::systemBus().call(request);
         if (reply.type() == QDBusMessage::ErrorMessage) {
@@ -538,6 +563,7 @@ public:
         const auto path = reply.arguments().at(0).value<QDBusObjectPath>().path();
 
         OrgKdeKioAdminDelCommandInterface iface(serviceName(), path, QDBusConnection::systemBus(), this);
+        iface.setInteractiveAuthorizationAllowed(authAllowed);
         connect(&iface, &OrgKdeKioAdminDelCommandInterface::result, this, &AdminWorker::result);
         iface.start();
 
@@ -548,7 +574,9 @@ public:
     WorkerResult mkdir(const QUrl &url, int permissions) override
     {
         qCDebug(KIOADMIN_LOG) << Q_FUNC_INFO;
+        const bool authAllowed = interactiveAuthorizationAllowed();
         auto request = QDBusMessage::createMethodCall(serviceName(), servicePath(), serviceInterface(), QStringLiteral("mkdir"));
+        request.setInteractiveAuthorizationAllowed(authAllowed);
         request << url.toString() << permissions;
         auto reply = QDBusConnection::systemBus().call(request);
         if (reply.type() == QDBusMessage::ErrorMessage) {
@@ -557,6 +585,7 @@ public:
         const auto path = reply.arguments().at(0).value<QDBusObjectPath>().path();
 
         OrgKdeKioAdminMkdirCommandInterface iface(serviceName(), path, QDBusConnection::systemBus(), this);
+        iface.setInteractiveAuthorizationAllowed(authAllowed);
         connect(&iface, &OrgKdeKioAdminMkdirCommandInterface::result, this, &AdminWorker::result);
         iface.start();
 
@@ -567,7 +596,9 @@ public:
     WorkerResult rename(const QUrl &src, const QUrl &dest, JobFlags flags) override
     {
         qCDebug(KIOADMIN_LOG) << Q_FUNC_INFO;
+        const bool authAllowed = interactiveAuthorizationAllowed();
         auto request = QDBusMessage::createMethodCall(serviceName(), servicePath(), serviceInterface(), QStringLiteral("rename"));
+        request.setInteractiveAuthorizationAllowed(authAllowed);
         request << src.toString() << dest.toString() << static_cast<int>(flags);
         auto reply = QDBusConnection::systemBus().call(request);
         if (reply.type() == QDBusMessage::ErrorMessage) {
@@ -576,6 +607,7 @@ public:
         const auto path = reply.arguments().at(0).value<QDBusObjectPath>().path();
 
         OrgKdeKioAdminRenameCommandInterface iface(serviceName(), path, QDBusConnection::systemBus(), this);
+        iface.setInteractiveAuthorizationAllowed(authAllowed);
         connect(&iface, &OrgKdeKioAdminRenameCommandInterface::result, this, &AdminWorker::result);
         iface.start();
 
@@ -588,7 +620,9 @@ public:
     WorkerResult chmod(const QUrl &url, int permissions) override
     {
         qCDebug(KIOADMIN_LOG) << Q_FUNC_INFO;
+        const bool authAllowed = interactiveAuthorizationAllowed();
         auto request = QDBusMessage::createMethodCall(serviceName(), servicePath(), serviceInterface(), QStringLiteral("chmod"));
+        request.setInteractiveAuthorizationAllowed(authAllowed);
         request << url.toString() << permissions;
         auto reply = QDBusConnection::systemBus().call(request);
         if (reply.type() == QDBusMessage::ErrorMessage) {
@@ -597,6 +631,7 @@ public:
         const auto path = reply.arguments().at(0).value<QDBusObjectPath>().path();
 
         OrgKdeKioAdminChmodCommandInterface iface(serviceName(), path, QDBusConnection::systemBus(), this);
+        iface.setInteractiveAuthorizationAllowed(authAllowed);
         connect(&iface, &OrgKdeKioAdminChmodCommandInterface::result, this, &AdminWorker::result);
         iface.start();
 
@@ -607,7 +642,9 @@ public:
     WorkerResult chown(const QUrl &url, const QString &owner, const QString &group) override
     {
         qCDebug(KIOADMIN_LOG) << Q_FUNC_INFO;
+        const bool authAllowed = interactiveAuthorizationAllowed();
         auto request = QDBusMessage::createMethodCall(serviceName(), servicePath(), serviceInterface(), QStringLiteral("chown"));
+        request.setInteractiveAuthorizationAllowed(authAllowed);
         request << url.toString() << owner << group;
         auto reply = QDBusConnection::systemBus().call(request);
         if (reply.type() == QDBusMessage::ErrorMessage) {
@@ -616,6 +653,7 @@ public:
         const auto path = reply.arguments().at(0).value<QDBusObjectPath>().path();
 
         OrgKdeKioAdminChownCommandInterface iface(serviceName(), path, QDBusConnection::systemBus(), this);
+        iface.setInteractiveAuthorizationAllowed(authAllowed);
         connect(&iface, &OrgKdeKioAdminChownCommandInterface::result, this, &AdminWorker::result);
         iface.start();
 

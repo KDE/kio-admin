@@ -13,9 +13,13 @@ bool isAuthorized(QDBusContext *context)
 {
     const auto action = QStringLiteral("org.kde.kio.admin.commands");
 
+    PolkitQt1::Authority::AuthorizationFlags flags;
+    if (context->message().isInteractiveAuthorizationAllowed()) {
+        flags |= PolkitQt1::Authority::AllowUserInteraction;
+    }
+
     auto authority = PolkitQt1::Authority::instance();
-    PolkitQt1::Authority::Result result =
-        authority->checkAuthorizationSync(action, PolkitQt1::SystemBusNameSubject(context->message().service()), PolkitQt1::Authority::AllowUserInteraction);
+    PolkitQt1::Authority::Result result = authority->checkAuthorizationSync(action, PolkitQt1::SystemBusNameSubject(context->message().service()), flags);
 
     if (authority->hasError()) {
         authority->clearError();
