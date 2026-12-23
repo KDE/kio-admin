@@ -470,9 +470,6 @@ public:
         connect(&iface, &OrgKdeKioAdminStatCommandInterface::result, this, &AdminWorker::result);
         iface.start();
 
-        QDBusConnection::systemBus().call(
-            QDBusMessage::createMethodCall(serviceName(), path, QStringLiteral("org.kde.kio.admin.StatCommand"), QStringLiteral("start")));
-
         execLoop(loop);
 
         QDBusConnection::systemBus()
